@@ -1,0 +1,53 @@
+# Orquestração dos serviços de base de dados do projeto (PostgreSQL/TimescaleDB e MongoDB)
+
+services:
+  # Base de dados relacional e séries temporais (PostgreSQL 16 + extensão TimescaleDB)
+  postgres:
+    image: timescale/timescaledb:latest-pg16
+    container_name: cbd_postgres
+    environment:
+      - POSTGRES_USER=postgres
+      - POSTGRES_PASSWORD=postgres
+      - POSTGRES_DB=restaurante_db
+    ports:
+      - "5432:5432"
+    volumes:
+      # Volume nomeado para persistência dos dados do PostgreSQL
+      - pg_data:/var/lib/postgresql/data
+      # Bind mounts das pastas de trabalho para execução direta dentro do contentor
+      - ./sql:/workspace/sql
+      - ./concurrency:/workspace/concurrency
+      - ./recovery:/workspace/recovery
+      - ./nosql/timeseries:/workspace/timeseries
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d restaurante_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  # Base de dados documental NoSQL (MongoDB 7)
+  mongodb:
+    image: mongo:7
+    container_name: cbd_mongodb
+    environment:
+      - MONGO_INITDB_ROOT_USERNAME=admin
+      - MONGO_INITDB_ROOT_PASSWORD=admin
+    ports:
+      - "27017:27017"
+    volumes:
+      # Volume nomeado para persistência dos dados do MongoDB
+      - mongo_data:/data/db
+      # Bind mount da pasta de scripts MongoDB para execução dentro do contentor
+      - ./nosql/mongodb:/workspace/mongodb
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+# Volumes geridos pelo Docker para persistência dos dados entre reinícios
+volumes:
+  pg_data:
+  mongo_data:
